@@ -133,6 +133,43 @@ const musicRing = document.getElementById('musicRing');
 const iconOn = musicBtn.querySelector('.music-icon--on');
 const iconOff = musicBtn.querySelector('.music-icon--off');
 
+const YT_VIDEO_ID = 'wv5javw-3Mc';
+let ytPlayer = null;
+let ytReady = false;
+let wantMusicPlay = false;
+
+window.onYouTubeIframeAPIReady = function () {
+  if (typeof YT === 'undefined' || !YT.Player) return;
+  ytPlayer = new YT.Player('ytMusicPlayer', {
+    height: '1',
+    width: '1',
+    videoId: YT_VIDEO_ID,
+    playerVars: {
+      autoplay: 0,
+      controls: 0,
+      loop: 1,
+      playlist: YT_VIDEO_ID,
+      playsinline: 1
+    },
+    events: {
+      onReady: function (event) {
+        ytReady = true;
+        event.target.setVolume(55);
+        if (wantMusicPlay) {
+          event.target.playVideo();
+        }
+      },
+      onStateChange: function (event) {
+        if (event.data === YT.PlayerState.PLAYING) {
+          syncMusicBtn(true);
+        } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+          syncMusicBtn(false);
+        }
+      }
+    }
+  });
+};
+
 // Update button appearance to match actual playing state
 function syncMusicBtn(playing) {
   if (playing) {
@@ -148,6 +185,40 @@ function syncMusicBtn(playing) {
   }
 }
 
+function isMusicPlaying() {
+  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+    return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
+  }
+  return !bgMusic.paused;
+}
+
+function playMusic() {
+  wantMusicPlay = true;
+  if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+    ytPlayer.setVolume(55);
+    ytPlayer.playVideo();
+    syncMusicBtn(true);
+    return;
+  }
+  bgMusic.volume = 0.55;
+  bgMusic.play().then(() => {
+    syncMusicBtn(true);
+  }).catch(() => {
+    syncMusicBtn(false);
+  });
+}
+
+function pauseMusic() {
+  wantMusicPlay = false;
+  if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+    ytPlayer.pauseVideo();
+  }
+  if (!bgMusic.paused) {
+    bgMusic.pause();
+  }
+  syncMusicBtn(false);
+}
+
 // Attempt autoplay when user clicks "Open Invitation"
 openInvitationBtn.addEventListener('click', () => {
   splashOverlay.classList.add('hidden');
@@ -158,29 +229,25 @@ openInvitationBtn.addEventListener('click', () => {
   // Make the floating music toggle button visible
   musicBtn.classList.add('visible');
 
-  // Autoplay — browsers allow this after a user gesture
-  bgMusic.volume = 0.55;
-  bgMusic.play().then(() => {
-    syncMusicBtn(true);
-  }).catch(() => {
-    // Autoplay blocked — show button in paused state
-    syncMusicBtn(false);
-  });
+  playMusic();
 });
 
 // Toggle play / pause via floating button
 musicBtn.addEventListener('click', () => {
-  if (bgMusic.paused) {
-    bgMusic.play().then(() => syncMusicBtn(true));
+  if (isMusicPlaying()) {
+    pauseMusic();
   } else {
-    bgMusic.pause();
-    syncMusicBtn(false);
+    playMusic();
   }
 });
 
-// Keep button in sync if audio ends unexpectedly (shouldn't happen with loop)
-bgMusic.addEventListener('pause', () => syncMusicBtn(false));
-bgMusic.addEventListener('play', () => syncMusicBtn(true));
+// Keep button in sync if fallback audio changes state
+bgMusic.addEventListener('pause', () => {
+  if (!ytReady) syncMusicBtn(false);
+});
+bgMusic.addEventListener('play', () => {
+  if (!ytReady) syncMusicBtn(true);
+});
 
 // ============================================================
 // REVEAL ON SCROLL

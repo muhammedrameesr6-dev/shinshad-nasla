@@ -548,6 +548,7 @@
 
   <!-- ============ BACKGROUND MUSIC ============ -->
   <audio id="bgMusic" src="music.mp3" loop preload="auto"></audio>
+  <div id="ytMusicPlayer" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0;" aria-hidden="true"></div>
 
   <!-- ============ FLOATING MUSIC TOGGLE ============ -->
   <button class="music-btn" id="musicBtn" aria-label="Pause music" title="Toggle music">
@@ -568,6 +569,7 @@
     <span class="music-ring" id="musicRing"></span>
   </button>
 
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script src="script.js"></script>
 </body>
 
