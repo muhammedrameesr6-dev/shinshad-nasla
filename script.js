@@ -127,34 +127,24 @@ setInterval(updateCountdown, 1000);
 // ============================================================
 const splashOverlay = document.getElementById('splashOverlay');
 const openInvitationBtn = document.getElementById('openInvitationBtn');
-const bgMusic = document.getElementById('bgMusic');
+const ytMusicFrame = document.getElementById('ytMusicFrame');
 const musicBtn = document.getElementById('musicBtn');
 const musicRing = document.getElementById('musicRing');
 const iconOn = musicBtn.querySelector('.music-icon--on');
 const iconOff = musicBtn.querySelector('.music-icon--off');
 
-const YT_VIDEO_ID = 'wv5javw-3Mc';
 let ytPlayer = null;
 let ytReady = false;
 let wantMusicPlay = false;
+let musicPlaying = false;
 
 window.onYouTubeIframeAPIReady = function () {
-  if (typeof YT === 'undefined' || !YT.Player) return;
-  ytPlayer = new YT.Player('ytMusicPlayer', {
-    height: '1',
-    width: '1',
-    videoId: YT_VIDEO_ID,
-    playerVars: {
-      autoplay: 0,
-      controls: 0,
-      loop: 1,
-      playlist: YT_VIDEO_ID,
-      playsinline: 1
-    },
+  if (typeof YT === 'undefined' || !YT.Player || !ytMusicFrame) return;
+  ytPlayer = new YT.Player('ytMusicFrame', {
     events: {
       onReady: function (event) {
         ytReady = true;
-        event.target.setVolume(55);
+        event.target.setVolume(65);
         if (wantMusicPlay) {
           event.target.playVideo();
         }
@@ -170,8 +160,18 @@ window.onYouTubeIframeAPIReady = function () {
   });
 };
 
+function sendYtCommand(func, args) {
+  if (ytMusicFrame && ytMusicFrame.contentWindow) {
+    ytMusicFrame.contentWindow.postMessage(
+      JSON.stringify({ event: 'command', func: func, args: args || [] }),
+      '*'
+    );
+  }
+}
+
 // Update button appearance to match actual playing state
 function syncMusicBtn(playing) {
+  musicPlaying = playing;
   if (playing) {
     iconOn.style.display = '';
     iconOff.style.display = 'none';
@@ -185,36 +185,24 @@ function syncMusicBtn(playing) {
   }
 }
 
-function isMusicPlaying() {
-  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
-    return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
-  }
-  return !bgMusic.paused;
-}
-
 function playMusic() {
   wantMusicPlay = true;
   if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
-    ytPlayer.setVolume(55);
+    ytPlayer.setVolume(65);
     ytPlayer.playVideo();
-    syncMusicBtn(true);
-    return;
+  } else {
+    sendYtCommand('setVolume', [65]);
+    sendYtCommand('playVideo', []);
   }
-  bgMusic.volume = 0.55;
-  bgMusic.play().then(() => {
-    syncMusicBtn(true);
-  }).catch(() => {
-    syncMusicBtn(false);
-  });
+  syncMusicBtn(true);
 }
 
 function pauseMusic() {
   wantMusicPlay = false;
   if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
     ytPlayer.pauseVideo();
-  }
-  if (!bgMusic.paused) {
-    bgMusic.pause();
+  } else {
+    sendYtCommand('pauseVideo', []);
   }
   syncMusicBtn(false);
 }
@@ -234,19 +222,11 @@ openInvitationBtn.addEventListener('click', () => {
 
 // Toggle play / pause via floating button
 musicBtn.addEventListener('click', () => {
-  if (isMusicPlaying()) {
+  if (musicPlaying) {
     pauseMusic();
   } else {
     playMusic();
   }
-});
-
-// Keep button in sync if fallback audio changes state
-bgMusic.addEventListener('pause', () => {
-  if (!ytReady) syncMusicBtn(false);
-});
-bgMusic.addEventListener('play', () => {
-  if (!ytReady) syncMusicBtn(true);
 });
 
 // ============================================================
